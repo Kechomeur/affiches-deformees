@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="fr">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<title>Affiches déformées</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE occasion : outil de création, l'affiche est l'objet
+   IDEA une table de tirage : planche de contacts puis épreuve agrandie
+   PICTURE les affiches elles-mêmes, en grille puis en grand
+   COLOUR blanc / noir pour l'interface, la couleur choisie comme seul accent
+   TYPE IBM Plex Mono partout (la police travaillée)
+   LAYOUT laptop : barre de saisie, grille de vignettes A3 ; éditeur affiche à gauche, réglages à droite. Téléphone : affiche collante en haut, réglages dessous */
+@font-face{font-family:Plex;src:url(fonts/IBMPlexMono-Regular.woff) format('woff');font-weight:400}
+@font-face{font-family:Plex;src:url(fonts/IBMPlexMono-SemiBold.woff) format('woff');font-weight:600}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#0b0b0b,#f1f1f1);--mute:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#dcdcdc,#2e2e2e);--soft:light-dark(#f3f3f3,#1c1c1c);--c:#2f3cff}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 Plex,ui-monospace,monospace;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{padding-block:20px 14px;border-bottom:1px solid var(--line)}
+h1{font-size:28px;line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
+#txt{flex:1 1 320px;font-size:20px;padding:10px 12px;border:1.5px solid var(--ink);background:var(--bg);resize:vertical;min-height:52px;border-radius:0}
+.grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid var(--bg);outline:1.5px solid var(--line);cursor:pointer;padding:0}
+.sw[aria-pressed=true]{outline:2px solid var(--ink)}
+input[type=color]{width:38px;height:34px;border:1.5px solid var(--line);padding:2px;background:var(--bg);cursor:pointer}
+.btn{border:1.5px solid var(--ink);background:var(--bg);padding:8px 14px;cursor:pointer;min-height:40px}
+.btn:hover{background:var(--soft)}
+.btn.main{background:var(--ink);color:var(--bg)}
+.btn.main:hover{opacity:.85}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.chip{border:1.5px solid var(--line);background:var(--bg);padding:5px 11px;cursor:pointer;border-radius:20px;font-size:13px}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.hint{color:var(--mute);font-size:13px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px;padding-block:22px 40px}
+.card{border:0;background:none;padding:0;cursor:pointer;text-align:left;display:flex;flex-direction:column;justify-content:flex-start;align-self:start}
+.card canvas{display:block;width:100%;aspect-ratio:297/420;box-shadow:0 0 0 1px var(--line)}
+.card:hover canvas,.card:focus-visible canvas{box-shadow:0 0 0 2px var(--ink)}
+.card span{display:block;font-size:12px;color:var(--mute);margin-top:6px}
+#ed{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;padding-block:20px 40px}
+#stage{position:sticky;top:12px;height:calc(100svh - 40px);max-height:1100px;display:flex;align-items:flex-start;justify-content:center}
+#big{box-shadow:0 0 0 1px var(--line);display:block}
+#panel{display:flex;flex-direction:column;gap:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.sec{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:12px}
+.sec h2{font-size:13px;font-weight:600;margin:0}
+.fxh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sl label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px}
+.sl output{color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+#link{width:100%;font-size:12px;padding:6px;border:1px solid var(--line);background:var(--soft)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1}
+#load{padding:60px 0;color:var(--mute)}
+@media(max-width:760px){#ed{grid-template-columns:minmax(0,1fr);gap:16px}#stage{height:52svh;top:0;background:var(--bg);z-index:2;padding-block:8px;position:sticky}h1{font-size:24px}#grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}}
+</style>
+
+<header class="pad">
+  <h1>Affiches déformées</h1>
+  <div class="bar">
+    <textarea id="txt" rows="1" aria-label="Phrase" placeholder="Écris une phrase courte">Le bruit de la ville</textarea>
+    <button class="btn main" id="gen">Générer</button>
+  </div>
+  <div class="chips">
+    <div class="grp" id="swatches" aria-label="Couleur"></div>
+    <input type="color" id="pick" aria-label="Couleur libre">
+    <button class="chip" id="rndc">Couleur au hasard</button>
+    <button class="chip" id="inv" aria-pressed="false">Inverser</button>
+    <button class="chip" id="caps" aria-pressed="true">Majuscules</button>
+  </div>
+  <div class="chips" id="types"></div>
+  <div class="hint" style="margin-top:8px">Entrée pour générer, Maj+Entrée pour forcer un retour à la ligne.</div>
+</header>
+
+<main class="pad">
+  <div id="load">Chargement de la police…</div>
+  <section id="gridv" hidden><div id="grid"></div></section>
+  <section id="ed" hidden>
+    <div id="stage"><canvas id="big"></canvas></div>
+    <div id="panel">
+      <div class="row"><button class="btn" id="back">← Variantes</button></div>
+      <div class="row"><button class="btn" id="reseed">Relancer le hasard</button><button class="btn" id="rerand">Réglages au hasard</button></div>
+      <div id="fxlist" style="display:flex;flex-direction:column;gap:18px"></div>
+      <div class="chips" id="add" style="margin:0"></div>
+      <div class="sec" id="cparams"><h2>Texte et page</h2></div>
+      <div class="sec"><h2>Exporter (A3)</h2>
+        <div class="row"><button class="btn" data-x="png">PNG haute déf.</button><button class="btn" data-x="pdf">PDF</button><button class="btn" data-x="svg">SVG</button></div></div>
+      <div class="sec"><h2>Partager</h2>
+        <input id="link" readonly aria-label="Lien de l'affiche">
+        <div class="row"><button class="btn" id="copy">Copier le lien</button></div>
+        <div class="hint">Le lien recrée exactement cette affiche.</div></div>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/opentype.js/1.3.4/opentype.min.js"></script>
+<script>
+{
+const W=297,H=420,ADV=600;
+const WEIGHTS=['Thin','ExtraLight','Light','Regular','Medium','SemiBold','Bold'];
+const PALETTE=['#2f3cff','#ff3b1f','#00a05a','#ff5fa2','#ffb000','#6a2cff','#ff7a00','#111111'];
+const $=s=>document.querySelector(s);
+const fonts=[];
+const lerp=(a,b,t)=>a+(b-a)*t;
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const newSeed=()=>Math.floor(Math.random()*1e9);
+
+/* ---------- glyphes ---------- */
+const gcache=new Map();
+function flatten(cmds){const out=[];let cur=null,x=0,y=0;
+  const start=()=>{if(!cur)cur=[[x,y]]};
+  for(const c of cmds){
+    if(c.type==='M'){if(cur&&cur.length>2)out.push(cur);cur=[[c.x,c.y]];x=c.x;y=c.y}
+    else if(c.type==='L'){start();cur.push([c.x,c.y]);x=c.x;y=c.y}
+    else if(c.type==='Q'){start();for(let t=1;t<=6;t++){const s=t/6,a=(1-s)*(1-s),b=2*(1-s)*s,d=s*s;cur.push([a*x+b*c.x1+d*c.x,a*y+b*c.y1+d*c.y])}x=c.x;y=c.y}
+    else if(c.type==='C'){start();for(let t=1;t<=8;t++){const s=t/8,u=1-s,a=u*u*u,b=3*u*u*s,e=3*u*s*s,d=s*s*s;cur.push([a*x+b*c.x1+e*c.x2+d*c.x,a*y+b*c.y1+e*c.y2+d*c.y])}x=c.x;y=c.y}
+    else if(c.type==='Z'){if(cur&&cur.length>2)out.push(cur);cur=null}}
+  if(cur&&cur.length>2)out.push(cur);return out}
+function glyph(wi,ch){const k=wi+'|'+ch;if(!gcache.has(k)){const f=fonts[wi];gcache.set(k,flatten(f.charToGlyph(ch).getPath(0,0,f.unitsPerEm).commands))}return gcache.get(k)}
+
+/* ---------- texte -> lignes ---------- */
+function splitText(t,n){
+  if(t.includes('\n'))return t.split('\n').map(s=>s.trim()).filter(Boolean);
+  const w=t.trim().split(/\s+/).filter(Boolean);if(!w.length)return[' '];
+  if(n>=w.length)return w;if(n<=1)return[w.join(' ')];
+  const total=w.join(' ').length,target=total/n,lines=[];let cur='';
+  w.forEach((word,i)=>{const left=w.length-i,need=n-lines.length-1;
+    if(cur&&(cur.length+word.length/2>=target&&need>0||left<=need)){lines.push(cur);cur=word}else cur=cur?cur+' '+word:word});
+  if(cur)lines.push(cur);return lines}
+function prepLines(strs,wi){return strs.map(s=>{const chars=[...s];const glyphs=[];let top=Infinity,bot=-Infinity;
+  chars.forEach((ch,i)=>{const cs=glyph(wi,ch);if(cs.length){glyphs.push({i,cs});for(const c of cs)for(const p of c){if(p[1]<top)top=p[1];if(p[1]>bot)bot=p[1]}}});
+  if(!glyphs.length){top=-700;bot=0}return{n:Math.max(chars.length,1),chars,glyphs,top,bot}})}
+
+/* ---------- mise en page ---------- */
+function rowsLayout(Ls,p,o={}){
+  const m=p.m,aw=W-2*m,ah=H-2*m,gap=o.gap??p.gap??3,tg=gap*(Ls.length-1);
+  let hs;
+  if(o.rowW){const s=o.rowW.reduce((a,b)=>a+b,0);hs=o.rowW.map(w=>(ah-tg)*w/s)}
+  else{const hn=Ls.map(L=>aw*(L.bot-L.top)/(L.n*ADV)),sn=hn.reduce((a,b)=>a+b,0),k=(ah-tg)/sn;hs=hn.map(h=>h*lerp(Math.min(1,k),k,o.fill??1))}
+  let y=m+(ah-tg-hs.reduce((a,b)=>a+b,0))/2;
+  return Ls.map((L,r)=>{const cw=o.colW?o.colW(L,r):L.chars.map(()=>1),s=cw.reduce((a,b)=>a+b,0);let x=m;
+    const colX=[],colW=[];cw.forEach(w=>{colX.push(x);colW.push(aw*w/s);x+=aw*w/s});
+    const row={L,y0:y,h:hs[r],colX,colW};y+=hs[r]+gap;return row})}
+function placeRow(row,dx=0){const{L}=row,out=[],hh=L.bot-L.top;
+  for(const g of L.glyphs){const cx=row.colX[g.i]+dx,cw=row.colW[g.i];for(const c of g.cs)out.push(c.map(([x,y])=>[cx+x/ADV*cw,row.y0+(y-L.top)/hh*row.h]))}return out}
+const placeAll=rows=>rows.flatMap(r=>placeRow(r));
+const mapPts=(cs,f)=>cs.map(c=>c.map(f));
+function zoom(cs,s){return s===1?cs:mapPts(cs,([x,y])=>[(x-W/2)*s+W/2,(y-H/2)*s+H/2])}
+function subdiv(cs,max){return cs.map(c=>{const o=[];for(let i=0;i<c.length;i++){const a=c[i],b=c[(i+1)%c.length],d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(d/max);for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}return o})}
+
+/* ---------- effets ----------
+   Les effets se combinent toujours dans le même ordre :
+   mise en page (répétition, étirement) -> cadrage -> ondulation -> fragmentation */
+const S=(k,label,min,max,step,unit='')=>({k,label,min,max,step,unit});
+const FX={
+ stretch:{name:'Étirement',params:[S('ih','Écarts entre colonnes',0,1,.01),S('iv','Écarts entre lignes',0,1,.01)],
+  rand:r=>({ih:.2+r()*.8,iv:r()})},
+ repeat:{name:'Répétition',params:[S('R','Répétitions',2,60,1),S('prog','Progression des hauteurs',-1,1,.01),S('ond','Ondulation des hauteurs',0,1,.01),S('dec','Décalage horizontal',0,1,.01)],
+  rand:r=>({R:4+Math.floor(r()*28),prog:r()*2-1,ond:r()*.8,dec:r()<.5?0:r()})},
+ wave:{name:'Ondulation',params:[S('A','Amplitude',0,90,.5,'mm'),S('fr','Fréquence',.2,6,.05),S('mode','Sens',0,2,1),S('chaos','Irrégularité',0,1,.01)],
+  rand:r=>({A:8+r()*55,fr:.4+r()*3.5,mode:Math.floor(r()*3),chaos:r()*.6})},
+ frag:{name:'Fragmentation',params:[S('nb','Nombre de bandes',2,60,1),S('dec','Décalage',0,1,.01),S('irr','Irrégularité des bandes',0,1,.01),S('or','Bandes verticales',0,1,1)],
+  rand:r=>({nb:3+Math.floor(r()*28),dec:.08+r()*.6,irr:r(),or:r()<.65?0:1})}
+};
+const FXK=Object.keys(FX);
+const COMMON=[S('g','Graisse',0,6,1),S('lines','Lignes (découpage)',1,8,1),S('size','Taille',.3,4,.01,'×'),S('px','Cadrage horizontal',-1,1,.01),S('py','Cadrage vertical',-1,1,.01),S('m','Marge',0,50,1,'mm'),S('gap','Interligne',0,20,.5,'mm'),S('f','Remplissage de la hauteur',0,1,.01)];
+const hashK=k=>[...k].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619),2166136261);
+function frame(cs,p){const s=p.size,ox=p.px*W/2,oy=p.py*H/2;return mapPts(cs,([x,y])=>[(x-W/2)*s+W/2+ox,(y-H/2)*s+H/2+oy])}
+const frameRect=([x,y,w,h],p)=>{const[a,b]=frame([[[x,y]]],p)[0][0];return[a,b,w*p.size,h*p.size]};
+function compose(Ls,v){const p=v.p,fp=v.fp,has=k=>v.fx.includes(k),R=k=>mulberry(v.seed^hashK(k));
+  const aw=W-2*p.m,ah=H-2*p.m;let seq=Ls,rowW=null,colW=null,shifts=null;
+  if(has('repeat')){const q=fp.repeat,r=R('repeat'),ph=r()*6.28,N=q.R;
+    seq=Array.from({length:N},(_,i)=>Ls[i%Ls.length]);
+    rowW=seq.map((_,i)=>Math.max(.04,Math.exp(q.prog*2.5*(i/Math.max(1,N-1)-.5))*(1+q.ond*.9*Math.sin(6.2832*i/N*2+ph))));
+    if(q.dec>0)shifts=seq.map((_,i)=>(i*q.dec*.618)%1)}
+  if(has('stretch')){const q=fp.stretch,r=R('stretch'),sw=seq.map(()=>lerp(1,.08+r()**2*3,q.iv));
+    rowW=rowW?rowW.map((w,i)=>w*sw[i]):sw;colW=L=>L.chars.map(ch=>(ch===' '?.35:1)*lerp(1,.06+r()**2.5*4,q.ih))}
+  const rows=rowsLayout(seq,p,{rowW,colW,fill:p.f});let cs=[];
+  rows.forEach((row,i)=>{const sh=shifts?shifts[i]*aw:0;cs=cs.concat(placeRow(row,sh));if(sh>0)cs=cs.concat(placeRow(row,sh-aw))});
+  cs=frame(cs,p);
+  if(has('wave')){const q=fp.wave,r=R('wave'),p1=r()*6.28,p2=r()*6.28,p3=r()*6.28,T=6.2832,A=q.A,c=q.chaos,fr=q.fr;
+    cs=mapPts(subdiv(cs,1.1),([x,y])=>{let dx=0,dy=0;
+      if(q.mode!==1)dx=A*(Math.sin(T*y/H*fr+p1)+c*Math.sin(T*y/H*fr*2.7+p3));
+      if(q.mode!==0)dy=A*(q.mode===2?.6:1)*(Math.sin(T*x/W*fr+p2)+c*Math.sin(T*x/W*fr*3.1+p3));
+      return[x+dx,y+dy]})}
+  let items=[{cs,fill:'fg'}];
+  if(shifts&&p.m>0)items=[{clip:frameRect([p.m,p.m,aw,ah],p),dx:0,dy:0,items}];
+  if(has('frag')){const q=fp.frag,r=R('frag'),vert=q.or===1,len=vert?W:H,inner=items;
+    const w=Array.from({length:q.nb},()=>lerp(1,.1+r()*2,q.irr)),s=w.reduce((a,b)=>a+b,0);let pos=0;
+    items=w.map(wi=>{const sz=len*wi/s,sh=(r()*2-1)*q.dec*(vert?H*.3:W*.4);
+      const it=vert?{clip:[pos,0,sz+.05,H],dx:0,dy:sh}:{clip:[0,pos,W,sz+.05],dx:sh,dy:0};pos+=sz;it.items=inner;return it})}
+  return items}
+
+/* ---------- état ---------- */
+const st={text:'',caps:true,color:PALETTE[0],inv:false,on:Object.fromEntries(FXK.map(k=>[k,true])),vars:[],cur:null};
+const words=()=>Math.max(1,st.text.trim().split(/\s+/).filter(Boolean).length);
+const shownText=()=>st.caps?st.text.toUpperCase():st.text;
+function randomCommon(r){const crop=r()<.6;
+  return{g:Math.min(6,Math.floor(r()**.55*7)),lines:1+Math.floor(r()*Math.min(words(),4)),
+    size:crop?1.2+r()*1.6:1,px:crop?+((r()*2-1)*.6).toFixed(2):0,py:crop?+((r()*2-1)*.6).toFixed(2):0,
+    m:r()<.12?Math.round(4+r()*14):0,gap:+(r()*4).toFixed(1),f:+(.6+r()*.4).toFixed(2)}}
+function randomVariant(){const seed=newSeed(),r=mulberry(seed^0x9e3779b9),on=FXK.filter(k=>st.on[k]);
+  const pool=[...on],fx=[],n=Math.min(pool.length,r()<.4?1:r()<.7?2:3);
+  while(fx.length<n)fx.push(pool.splice(Math.floor(r()*pool.length),1)[0]);
+  const fp={};FXK.forEach(k=>{if(fx.includes(k))fp[k]=FX[k].rand(r)});
+  return{seed,fx:FXK.filter(k=>fx.includes(k)),p:randomCommon(r),fp}}
+function build(v){return compose(prepLines(splitText(shownText(),v.p.lines),v.p.g),v)}
+const fxName=v=>v.fx.length?v.fx.map(k=>FX[k].name).join(' + '):'Sans effet';
+const cols=()=>st.inv?{bg:st.color,fg:'#ffffff'}:{bg:'#ffffff',fg:st.color};
+/* ---------- rendus ---------- */
+function drawCanvas(cv,items){const ctx=cv.getContext('2d'),k=cv.width/W,c=cols();
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=c.bg;ctx.fillRect(0,0,cv.width,cv.height);ctx.setTransform(k,0,0,k,0,0);ctx.lineJoin='round';
+  const rec=its=>{for(const it of its){if(it.clip){ctx.save();ctx.beginPath();ctx.rect(...it.clip);ctx.clip();ctx.translate(it.dx,it.dy);rec(it.items);ctx.restore();continue}
+    ctx.beginPath();for(const cn of it.cs){ctx.moveTo(cn[0][0],cn[0][1]);for(let i=1;i<cn.length;i++)ctx.lineTo(cn[i][0],cn[i][1]);ctx.closePath()}
+    ctx.fillStyle=c[it.fill];ctx.fill('nonzero');if(it.stroke&&it.sw>0){ctx.strokeStyle=c[it.stroke];ctx.lineWidth=it.sw;ctx.stroke()}}};
+  rec(items)}
+const f2=n=>(Math.round(n*100)/100).toString();
+function toSVG(items){const c=cols();let id=0;
+  const d=cs=>cs.map(cn=>'M'+cn.map(p=>f2(p[0])+' '+f2(p[1])).join('L')+'Z').join('');
+  const rec=its=>its.map(it=>{if(it.clip){const i='c'+(id++),[x,y,w,h]=it.clip;return`<clipPath id="${i}"><rect x="${f2(x)}" y="${f2(y)}" width="${f2(w)}" height="${f2(h)}"/></clipPath><g clip-path="url(#${i})"><g transform="translate(${f2(it.dx)} ${f2(it.dy)})">${rec(it.items)}</g></g>`}
+    return`<path d="${d(it.cs)}" fill="${c[it.fill]}"${it.stroke&&it.sw>0?` stroke="${c[it.stroke]}" stroke-width="${f2(it.sw)}" stroke-linejoin="round"`:''}/>`}).join('');
+  return`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="420mm" viewBox="0 0 297 420"><rect width="297" height="420" fill="${c.bg}"/>${rec(items)}</svg>`}
+const rgb=h=>[1,3,5].map(i=>(parseInt(h.substr(i,2),16)/255).toFixed(3)).join(' ');
+async function toPDF(items){const c=cols(),o=[];
+  o.push('q 2.834646 0 0 -2.834646 0 1190.551 cm 1 j',rgb(c.bg)+' rg 0 0 297 420 re f');
+  const rec=its=>{for(const it of its){if(it.clip){const[x,y,w,h]=it.clip;o.push(`q ${f2(x)} ${f2(y)} ${f2(w)} ${f2(h)} re W n 1 0 0 1 ${f2(it.dx)} ${f2(it.dy)} cm`);rec(it.items);o.push('Q');continue}
+    o.push(rgb(c[it.fill])+' rg');const st=it.stroke&&it.sw>0;if(st)o.push(rgb(c[it.stroke])+' RG '+f2(it.sw)+' w');
+    for(const cn of it.cs)o.push(f2(cn[0][0])+' '+f2(cn[0][1])+' m '+cn.slice(1).map(p=>f2(p[0])+' '+f2(p[1])+' l').join(' ')+' h');o.push(st?'B':'f')}};
+  rec(items);o.push('Q');
+  let data=new TextEncoder().encode(o.join('\n')),filter='';
+  if(window.CompressionStream){data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());filter='/Filter /FlateDecode '}
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;const add=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+  add('%PDF-1.4\n');
+  const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 1190.55] /Resources << >> /Contents 4 0 R >>'];
+  objs.forEach((s,i)=>{offs.push(len);add(`${i+1} 0 obj\n${s}\nendobj\n`)});
+  offs.push(len);add(`4 0 obj\n<< ${filter}/Length ${data.length} >>\nstream\n`);add(data);add('\nendstream\nendobj\n');
+  const xref=len;add('xref\n0 5\n0000000000 65535 f \n'+offs.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'})}
+
+/* ---------- interface ---------- */
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
+const dl=window.claude?.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+async function save(name,blob){const d=await dl;
+  if(d){try{await d.save({filename:name,data:blob});toast('Fichier enregistré')}catch(e){if(e?.code!=='declined')toast('Export impossible ici ('+(e?.code||'erreur')+')')}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const slug=()=>(st.text.trim().toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)||'affiche')+'-'+st.cur.fx.join('-');
+
+function setColorUI(){document.documentElement.style.setProperty('--c',st.color);$('#pick').value=st.color;
+  document.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===st.color));$('#inv').setAttribute('aria-pressed',st.inv);$('#caps').setAttribute('aria-pressed',st.caps)}
+$('#swatches').innerHTML=PALETTE.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="Couleur ${c}"></button>`).join('');
+$('#types').innerHTML='<span class="hint">Effets :</span>'+Object.entries(FX).map(([k,t])=>`<button class="chip" data-t="${k}" aria-pressed="true">${t.name}</button>`).join('');
+
+function cardsRender(){const g=$('#grid');g.innerHTML=st.vars.map((v,i)=>`<button class="card" data-i="${i}"><canvas width="300" height="424"></canvas><span>${fxName(v)}</span></button>`).join('');
+  const cvs=[...g.querySelectorAll('canvas')];const dpr=Math.min(2,devicePixelRatio||1);let i=0;
+  const step=()=>{const t0=performance.now();while(i<cvs.length&&performance.now()-t0<30){const cv=cvs[i],w=Math.round(cv.clientWidth*dpr)||300;cv.width=w;cv.height=Math.round(w*H/W);drawCanvas(cv,build(st.vars[i]));i++}if(i<cvs.length)requestAnimationFrame(step)};
+  requestAnimationFrame(step)}
+function regen(){st.text=$('#txt').value||' ';st.vars=Array.from({length:24},()=>randomVariant());showGrid()}
+function redrawAll(){if(!$('#gridv').hidden)cardsRender();else drawBig()}
+function showGrid(){$('#ed').hidden=true;$('#gridv').hidden=false;history.replaceState(null,'',location.pathname+location.search);cardsRender()}
+
+/* éditeur */
+function sliderHTML(d,val,fx=''){return`<div class="sl"><label for="s_${fx}${d.k}">${d.label}<output id="o_${fx}${d.k}"></output></label><input type="range" id="s_${fx}${d.k}" data-k="${d.k}" data-fx="${fx}" min="${d.min}" max="${d.max}" step="${d.step}" value="${val}"></div>`}
+function fmt(d,v){if(d.k==='g')return WEIGHTS[v];if(d.k==='or')return v?'oui':'non';if(d.k==='mode')return['horizontal','vertical','les deux'][v];return(+v).toFixed(d.step<1?(d.step<.1?2:1):0)+(d.unit?' '+d.unit:'')}
+function buildPanel(){const v=st.cur;
+  $('#fxlist').innerHTML=v.fx.map(k=>`<div class="sec"><div class="fxh"><h2>${FX[k].name}</h2><button class="chip" data-rm="${k}">Retirer</button></div>${FX[k].params.map(d=>sliderHTML(d,v.fp[k][d.k],k)).join('')}</div>`).join('')||'<div class="sec hint">Aucun effet : la phrase est simplement posée. Ajoute un effet ci-dessous.</div>';
+  const rest=FXK.filter(k=>!v.fx.includes(k));
+  $('#add').innerHTML=rest.length?'<span class="hint">Ajouter un effet :</span>'+rest.map(k=>`<button class="chip" data-add="${k}">+ ${FX[k].name}</button>`).join(''):'<span class="hint">Tous les effets sont appliqués.</span>';
+  $('#cparams').innerHTML='<h2>Texte et cadrage</h2>'+COMMON.map(d=>sliderHTML({...d,max:d.k==='lines'?Math.max(1,Math.min(8,words())):d.max},v.p[d.k])).join('')+(st.text.includes('\n')?'<div class="hint">Retours à la ligne manuels : le découpage automatique est ignoré.</div>':'');
+  v.fx.forEach(k=>FX[k].params.forEach(d=>$('#o_'+k+d.k).textContent=fmt(d,v.fp[k][d.k])));
+  COMMON.forEach(d=>$('#o_'+d.k).textContent=fmt(d,v.p[d.k]))}
+function openEditor(v){st.cur=JSON.parse(JSON.stringify(v));$('#gridv').hidden=true;$('#ed').hidden=false;buildPanel();fitBig();window.scrollTo(0,0)}
+let raf=0;function drawBig(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{drawCanvas($('#big'),build(st.cur));updateLink()})}
+function fitBig(){const s=$('#stage'),cv=$('#big'),bw=s.clientWidth,bh=s.clientHeight-(innerWidth<=760?16:0);let w=Math.min(bw,bh*W/H);
+  cv.style.width=w+'px';cv.style.height=w*H/W+'px';const dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(w*dpr);cv.height=Math.round(w*dpr*H/W);drawBig()}
+const ro=new ResizeObserver(()=>{if(!$('#ed').hidden)fitBig()});ro.observe($('#stage'));
+
+/* lien partageable : état encodé en hexadécimal dans l'ancre */
+const toHex=s=>[...new TextEncoder().encode(s)].map(b=>b.toString(16).padStart(2,'0')).join('');
+const fromHex=h=>new TextDecoder().decode(new Uint8Array(h.match(/../g).map(x=>parseInt(x,16))));
+function updateLink(){const v=st.cur,s=JSON.stringify({t:st.text,cp:st.caps?1:0,c:st.color,i:st.inv?1:0,sd:v.seed,fx:v.fx,p:v.p,fp:v.fp});
+  history.replaceState(null,'','#b'+toHex(s));$('#link').value=location.href}
+function fromLink(){const h=location.hash;if(!h.startsWith('#b'))return false;
+  try{const o=JSON.parse(fromHex(h.slice(2)));if(!Array.isArray(o.fx)||o.fx.some(k=>!FX[k]))return false;st.text=o.t;st.caps=!!o.cp;st.color=o.c;st.inv=!!o.i;$('#txt').value=o.t;setColorUI();
+    st.vars=Array.from({length:24},()=>randomVariant());openEditor({seed:o.sd,fx:o.fx,p:o.p,fp:o.fp});return true}catch(e){return false}}
+
+/* événements */
+$('#gen').onclick=regen;
+$('#txt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();regen()}});
+$('#swatches').onclick=e=>{const b=e.target.closest('.sw');if(!b)return;st.color=b.dataset.c;setColorUI();redrawAll()};
+$('#pick').oninput=e=>{st.color=e.target.value;setColorUI();redrawAll()};
+$('#rndc').onclick=()=>{st.color=hsl(Math.random()*360,.85,.5);setColorUI();redrawAll()};
+function hsl(h,s,l){const f=n=>{const k=(n+h/30)%12,a=s*Math.min(l,1-l),c=l-a*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(c*255).toString(16).padStart(2,'0')};return'#'+f(0)+f(8)+f(4)}
+$('#inv').onclick=()=>{st.inv=!st.inv;setColorUI();redrawAll()};
+$('#caps').onclick=()=>{st.caps=!st.caps;setColorUI();redrawAll()};
+$('#types').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const k=b.dataset.t,n=Object.values(st.on).filter(Boolean).length;
+  if(st.on[k]&&n===1){toast('Garde au moins un effet');return}st.on[k]=!st.on[k];b.setAttribute('aria-pressed',st.on[k]);if(!$('#gridv').hidden)regen()};
+$('#grid').onclick=e=>{const b=e.target.closest('.card');if(b)openEditor(st.vars[+b.dataset.i])};
+$('#back').onclick=()=>{const t=$('#txt').value||' ';if(t!==st.text){regen()}else showGrid()};
+$('#panel').addEventListener('click',e=>{const a=e.target.closest('[data-add]'),rm=e.target.closest('[data-rm]');const v=st.cur;
+  if(a){const k=a.dataset.add;v.fp[k]=FX[k].rand(mulberry(newSeed()));v.fx=FXK.filter(x=>x===k||v.fx.includes(x));buildPanel();drawBig()}
+  if(rm){const k=rm.dataset.rm;v.fx=v.fx.filter(x=>x!==k);delete v.fp[k];buildPanel();drawBig()}});
+$('#reseed').onclick=()=>{st.cur.seed=newSeed();drawBig()};
+$('#rerand').onclick=()=>{const v=st.cur,r=mulberry(newSeed());v.p={...randomCommon(r),g:v.p.g};v.fx.forEach(k=>v.fp[k]=FX[k].rand(r));buildPanel();drawBig()};
+$('#panel').addEventListener('input',e=>{const k=e.target.dataset?.k;if(!k)return;const fx=e.target.dataset.fx,val=+e.target.value;
+  if(fx){st.cur.fp[fx][k]=val;$('#o_'+fx+k).textContent=fmt(FX[fx].params.find(x=>x.k===k),val)}
+  else{st.cur.p[k]=val;$('#o_'+k).textContent=fmt(COMMON.find(x=>x.k===k),val)}drawBig()});
+$('#txt').addEventListener('input',()=>{if(!$('#ed').hidden){st.text=$('#txt').value||' ';drawBig()}});
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{const x=b.dataset.x,items=build(st.cur);b.disabled=true;
+  try{if(x==='png'){const cv=document.createElement('canvas');cv.width=3508;cv.height=4961;drawCanvas(cv,items);const blob=await new Promise(r=>cv.toBlob(r,'image/png'));await save(slug()+'.png',blob)}
+   else if(x==='svg')await save(slug()+'.svg',new Blob([toSVG(items)],{type:'image/svg+xml'}));
+   else await save(slug()+'.pdf',await toPDF(items))}catch(e){toast('Échec de l’export')}b.disabled=false});
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#link').value);toast('Lien copié')}catch(e){$('#link').select();toast('Sélectionné : copie-le avec Ctrl+C')}};
+/* démarrage */
+Promise.all(WEIGHTS.map(w=>fetch('fonts/IBMPlexMono-'+w+'.woff').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>opentype.parse(b))))
+ .then(fs=>{fs.forEach((f,i)=>fonts[i]=f);$('#load').hidden=true;setColorUI();if(!fromLink())regen()})
+ .catch(()=>{$('#load').textContent='Impossible de charger la police IBM Plex Mono.'});
+window.__app={st,build,toSVG,toPDF,FX,randomVariant};
+}
+</script>
